@@ -1,0 +1,23 @@
+{
+  "name": "intern-energy-station",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "server:dev": "cd server && go run -buildvcs=false ./cmd/api",
+    "server:test": "cd server && go test ./...",
+    "server:build": "cd server && go build -buildvcs=false ./cmd/api"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^8.0.14",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "lucide-react": "^1.17.0",
+    "recharts": "^3.8.1"
+  },
+  "devDependencies": {}
+}

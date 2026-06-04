@@ -1,0 +1,22 @@
+[
+  {"name":"陈知予","position":"研发","progress":92,"fit":91,"aiUsage":82},
+  {"name":"林鹿鸣","position":"产品","progress":68,"fit":72,"aiUsage":64},
+  {"name":"周启航","position":"销售","progress":81,"fit":83,"aiUsage":91},
+  {"name":"沈若安","position":"研发","progress":74,"fit":78,"aiUsage":73},
+  {"name":"梁嘉禾","position":"产品","progress":56,"fit":59,"aiUsage":58},
+  {"name":"顾明澈","position":"销售","progress":88,"fit":88,"aiUsage":86},
+  {"name":"许云舟","position":"研发","progress":63,"fit":66,"aiUsage":62},
+  {"name":"叶星澜","position":"产品","progress":95,"fit":94,"aiUsage":95},
+  {"name":"赵亦辰","position":"销售","progress":71,"fit":74,"aiUsage":69},
+  {"name":"何清越","position":"研发","progress":84,"fit":86,"aiUsage":80},
+  {"name":"唐一诺","position":"产品","progress":49,"fit":54,"aiUsage":51},
+  {"name":"苏景行","position":"销售","progress":77,"fit":80,"aiUsage":76},
+  {"name":"孟语桐","position":"研发","progress":90,"fit":92,"aiUsage":93},
+  {"name":"陆庭深","position":"产品","progress":66,"fit":68,"aiUsage":61},
+  {"name":"韩思远","position":"销售","progress":58,"fit":62,"aiUsage":55},
+  {"name":"秦沐阳","position":"研发","progress":86,"fit":87,"aiUsage":84},
+  {"name":"宋晚晴","position":"产品","progress":73,"fit":75,"aiUsage":71},
+  {"name":"姜砚舟","position":"销售","progress":61,"fit":64,"aiUsage":60},
+  {"name":"程予夏","position":"研发","progress":97,"fit":96,"aiUsage":97},
+  {"name":"白栩然","position":"产品","progress":79,"fit":82,"aiUsage":79}
+]
