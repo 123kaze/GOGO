@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { AlertTriangle, Bot, BriefcaseBusiness, LineChart, MessageSquareText } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Bot, BriefcaseBusiness, ClipboardList, LineChart, MessageSquareText, UsersRound } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -12,20 +12,213 @@ import {
   YAxis,
 } from 'recharts';
 import { interns, positions, trend } from '../data/interns';
-import { AIBox, EvidenceList, ManualNotice, PanelHeader, RiskBadge, StatusBadge } from '../components/common';
+import { AIBox, EvidenceList, ManualNotice, PanelHeader, RiskBadge, StatusBadge, TagList } from '../components/common';
+import { AIReasoningPanel } from '../components/AIReasoningPanel';
+import { AICapabilityPanel } from '../components/AICapabilityPanel';
+import { EvaluationSummaryPanel } from '../components/EvaluationSummaryPanel';
+import { ScorecardPanel } from '../components/ScorecardPanel';
 import { makeInterventionInsight } from '../utils/aiCopy';
 import { getPositionData, getPrimaryRiskIntern, getWatchList } from '../utils/metrics';
 
-export function HrView({ internsData = interns, dashboard, selected, setSelectedId, setRole, onUpdateStatus, statusUpdatingId }) {
+export function HrView({
+  internsData = interns,
+  dashboard,
+  selected,
+  setSelectedId,
+  setRole,
+  onUpdateStatus,
+  statusUpdatingId,
+  hrAdvice,
+  aiCapability,
+  evaluationSummary,
+  hrReviews = [],
+  calibrations = [],
+  enterpriseStatus,
+  isEnterpriseSaving,
+  onCreateHRReview,
+  onCreateCalibration,
+  onAddCalibrationComment,
+  onCompleteCalibration,
+}) {
+  const [hrForm, setHrForm] = useState({
+    reviewCycle: selected.stage?.replace(/\s+/g, '_') || 'week_current',
+    integrationScore: 3,
+    stabilityScore: 3,
+    growthTrendScore: 3,
+    riskManageabilityScore: selected.risk === '红色' ? 2 : 3,
+    conversionValueScore: selected.fit >= 80 ? 4 : 3,
+    comment: 'HR 观察团队融入、沟通成熟度和成长趋势。',
+    riskNote: selected.riskEvidence?.[0] || '需结合导师评价和交付物复核。',
+    status: 'submitted',
+  });
+  const [calibrationComment, setCalibrationComment] = useState('');
   const positionData = useMemo(() => dashboard?.positionData || getPositionData(internsData, positions), [dashboard, internsData]);
   const chartTrend = dashboard?.trend || trend;
   const watchList = useMemo(() => dashboard?.watchList || getWatchList(internsData), [dashboard, internsData]);
   const primaryRisk = useMemo(() => getPrimaryRiskIntern(internsData), [internsData]);
-  const focus = selected.risk === '绿色' ? primaryRisk : selected;
-  const intervention = makeInterventionInsight(focus);
+  const focus = selected || primaryRisk;
+  const hrConfirmQueue = useMemo(() => makeHRConfirmQueue(internsData, watchList, primaryRisk), [internsData, watchList, primaryRisk]);
+  const backendIntervention = dashboard?.focus?.id === focus.id ? dashboard.intervention : null;
+  const adviceIntervention = hrAdvice?.internId === focus.id ? {
+    summary: hrAdvice.riskSummary,
+    talkScript: hrAdvice.talkScript,
+    checkpoints: hrAdvice.nextWeekCheckpoints,
+    aiTrace: hrAdvice.aiTrace,
+    ownerSuggestion: hrAdvice.ownerSuggestion,
+    urgencyReason: hrAdvice.urgencyReason,
+    scorecard: hrAdvice.scorecard,
+  } : null;
+  const intervention = adviceIntervention || backendIntervention || makeInterventionInsight(focus);
+  const openCalibration = calibrations.find((item) => item.status === 'open') || calibrations[0];
+  const missingEvidence = evaluationSummary?.missingEvidence || [];
+  const conflictWarnings = evaluationSummary?.conflictWarnings || [];
+
+  useEffect(() => {
+    setHrForm({
+      reviewCycle: focus.stage?.replace(/\s+/g, '_') || 'week_current',
+      integrationScore: 3,
+      stabilityScore: 3,
+      growthTrendScore: 3,
+      riskManageabilityScore: focus.risk === '红色' ? 2 : 3,
+      conversionValueScore: focus.fit >= 80 ? 4 : 3,
+      comment: 'HR 观察团队融入、沟通成熟度和成长趋势。',
+      riskNote: focus.riskEvidence?.[0] || '需结合导师评价和交付物复核。',
+      status: 'submitted',
+    });
+  }, [focus.id]);
+
+  function updateHRScore(key, value) {
+    setHrForm((current) => ({ ...current, [key]: Number(value) }));
+  }
 
   return (
     <div className="content-grid hr-layout">
+      <section className="panel wide">
+        <AICapabilityPanel
+          status={aiCapability?.status}
+          trace={aiCapability?.trace || intervention.aiTrace}
+          signals={aiCapability?.signals}
+          evidence={aiCapability?.evidence || focus.riskEvidence}
+        />
+      </section>
+
+      <section className="panel wide">
+        <PanelHeader
+          icon={ClipboardList}
+          title="HR 观察评价与校准"
+          desc={`当前选中：${focus.name} · HR 可从待确认队列逐个切换，不是只有一个人需要确认`}
+        />
+        <div className="hr-confirm-queue">
+          <div className="section-title"><UsersRound size={17} /><strong>待 HR 确认队列</strong><span>按风险、跟进状态和反馈缺口排序</span></div>
+          <div className="hr-confirm-list">
+            {hrConfirmQueue.slice(0, 10).map((item) => (
+              <button
+                key={item.id}
+                className={focus.id === item.id ? 'selected' : ''}
+                onClick={() => setSelectedId(item.id)}
+              >
+                <b>{item.name}</b>
+                <small>{item.position} · 反馈 {item.feedbackDays} 天 · {item.followUpStatus}</small>
+                <RiskBadge risk={item.risk} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="hr-evaluation-layout">
+          <div>
+            <EvaluationSummaryPanel summary={evaluationSummary} />
+            {enterpriseStatus && <p className="action-note standalone">{enterpriseStatus}</p>}
+          </div>
+          <div className="review-form">
+            <div className="section-title"><UsersRound size={17} /><strong>HR 观察评分</strong></div>
+            <div className="form-grid compact-form">
+              {[
+                ['integrationScore', '融入状态'],
+                ['stabilityScore', '职业稳定性'],
+                ['growthTrendScore', '成长趋势'],
+                ['riskManageabilityScore', '风险可干预性'],
+                ['conversionValueScore', '转化价值'],
+              ].map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input type="number" min="1" max="5" value={hrForm[key]} onChange={(event) => updateHRScore(key, event.target.value)} />
+                </label>
+              ))}
+              <label className="wide-field">
+                观察记录
+                <textarea value={hrForm.comment} onChange={(event) => setHrForm({ ...hrForm, comment: event.target.value })} />
+              </label>
+              <label className="wide-field">
+                风险备注
+                <textarea value={hrForm.riskNote} onChange={(event) => setHrForm({ ...hrForm, riskNote: event.target.value })} />
+              </label>
+            </div>
+            <button className="primary-action" disabled={isEnterpriseSaving} onClick={() => onCreateHRReview?.(hrForm)}>
+              提交 HR 观察评价
+            </button>
+
+            <div className="detail-block">
+              <b>评价完成率线索</b>
+              <TagList items={[
+                `HR 评价 ${hrReviews.length} 条`,
+                `证据置信度 ${evaluationSummary?.confidenceScore ?? '-'}%`,
+                `待补证 ${missingEvidence.length} 项`,
+                `矛盾提醒 ${conflictWarnings.length} 条`,
+              ]} />
+            </div>
+
+            <div className="detail-block">
+              <b>校准会</b>
+              <div className="workflow-actions compact-actions">
+                <button
+                  className="secondary-action"
+                  disabled={isEnterpriseSaving}
+                  onClick={() => onCreateCalibration?.({
+                    topic: `${focus.name} 阶段评价校准`,
+                    summary: '校准导师评价、HR 观察、AI Scorecard 与人才池建议是否一致。',
+                    status: 'open',
+                  })}
+                >
+                  发起校准
+                </button>
+                {openCalibration && (
+                  <button
+                    className="secondary-action"
+                    disabled={isEnterpriseSaving}
+                    onClick={() => onCompleteCalibration?.(openCalibration.id, {
+                      finalTalentPoolStatus: evaluationSummary?.talentPoolSuggestion || 'observe',
+                      summary: '已结合导师评价、HR 观察和过程证据完成阶段校准。',
+                    })}
+                  >
+                    完成校准
+                  </button>
+                )}
+              </div>
+              {openCalibration && (
+                <div className="calibration-comment-box">
+                  <span>{openCalibration.topic} · {openCalibration.status}</span>
+                  <textarea
+                    value={calibrationComment}
+                    onChange={(event) => setCalibrationComment(event.target.value)}
+                    placeholder="补充 HR 校准意见"
+                  />
+                  <button
+                    className="secondary-action"
+                    disabled={isEnterpriseSaving}
+                    onClick={() => {
+                      onAddCalibrationComment?.(openCalibration.id, calibrationComment);
+                      setCalibrationComment('');
+                    }}
+                  >
+                    记录校准意见
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section className="panel wide">
         <PanelHeader icon={LineChart} title="群体成长趋势" desc="把零散私聊变成统一过程数据" />
         <ResponsiveContainer width="100%" height={260}>
@@ -109,6 +302,27 @@ export function HrView({ internsData = interns, dashboard, selected, setSelected
           <span>下周检查点</span>
           <EvidenceList items={intervention.checkpoints} />
         </div>
+        {intervention.ownerSuggestion && (
+          <div className="talk-card">
+            <span>负责人和紧急性</span>
+            <p>{intervention.ownerSuggestion}。{intervention.urgencyReason}</p>
+          </div>
+        )}
+        <AIReasoningPanel
+          inputTypes={['风险证据链', '任务完成率', '导师反馈间隔', 'HR 跟进状态']}
+          signals={{
+            风险类型: focus.riskType,
+            跟进状态: focus.followUpStatus,
+          }}
+          ruleResults={{
+            当前风险: focus.risk,
+            完成率: `${focus.progress}%`,
+            适岗度: `${focus.fit}%`,
+          }}
+          evidence={focus.riskEvidence}
+          trace={intervention.aiTrace}
+        />
+        <ScorecardPanel scorecard={intervention.scorecard} mode="risk" />
         <ManualNotice />
         <div className="workflow-actions">
           <button className="secondary-action" onClick={() => onUpdateStatus(focus.id, '已沟通')} disabled={statusUpdatingId === focus.id}>
@@ -121,4 +335,21 @@ export function HrView({ internsData = interns, dashboard, selected, setSelected
       </section>
     </div>
   );
+}
+
+function makeHRConfirmQueue(internsData, watchList, primaryRisk) {
+  const riskRank = { 红色: 5, 橙色: 4, 黄色: 3, 绿色: 1 };
+  const candidates = new Map();
+  [primaryRisk, ...watchList, ...internsData].forEach((item) => {
+    if (!item?.id) return;
+    const needsHR = item.risk !== '绿色' || item.followUpStatus === '待跟进' || item.feedbackDays >= 7;
+    if (needsHR || candidates.size < 10) {
+      candidates.set(item.id, item);
+    }
+  });
+  return Array.from(candidates.values()).sort((a, b) => (
+    (riskRank[b.risk] || 0) - (riskRank[a.risk] || 0)
+    || (b.feedbackDays || 0) - (a.feedbackDays || 0)
+    || (a.id || 0) - (b.id || 0)
+  ));
 }

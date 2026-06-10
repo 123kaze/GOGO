@@ -1,4 +1,5 @@
 export function avg(values) {
+  if (!values.length) return 0;
   return values.reduce((sum, item) => sum + item, 0) / values.length;
 }
 
@@ -32,5 +33,6 @@ export function getWatchList(items) {
 }
 
 export function getPrimaryRiskIntern(items) {
-  return getWatchList(items)[0] || items[0];
+  const demoAnchor = items.find((item) => item.name === '唐一诺' && item.risk !== '绿色');
+  return demoAnchor || getWatchList(items)[0] || items[0];
 }

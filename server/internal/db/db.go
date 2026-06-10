@@ -18,7 +18,20 @@ func Open(databaseURL string) (*gorm.DB, error) {
 		&model.WeeklyReport{},
 		&model.MentorFeedback{},
 		&model.AIInsight{},
+		&model.AITrace{},
 		&model.Intervention{},
+		&model.EvidenceEvent{},
+		&model.WorkArtifact{},
+		&model.MentorReview{},
+		&model.ReviewDimensionScore{},
+		&model.HRReview{},
+		&model.TalentPoolRecord{},
+		&model.TalentPoolDecision{},
+		&model.CalibrationSession{},
+		&model.CalibrationComment{},
+		&model.User{},
+		&model.AuthIdentity{},
+		&model.AuditLog{},
 	); err != nil {
 		return nil, err
 	}

@@ -1,15 +1,16 @@
 import React from 'react';
 import { Bot, ShieldCheck } from 'lucide-react';
+import { Button, Card, CardContent, Chip, ProgressBar } from '@heroui/react';
 import { manualConfirmText } from '../utils/aiCopy';
 
 export function Metric({ icon: Icon, label, value, sub, danger }) {
   return (
-    <article className={`metric ${danger ? 'danger' : ''}`}>
+    <Card className={`metric heroui-surface ${danger ? 'danger' : ''}`}>
       <div className="metric-icon"><Icon size={20} /></div>
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{sub}</small>
-    </article>
+    </Card>
   );
 }
 
@@ -24,11 +25,13 @@ export function PanelHeader({ icon: Icon, title, desc }) {
 
 export function AIBox({ title, text, children }) {
   return (
-    <div className="ai-box">
+    <Card className="ai-box heroui-surface">
+      <CardContent>
       <span><Bot size={17} /> {title}</span>
       {children || <p>{text}</p>}
       <small><ShieldCheck size={14} /> {manualConfirmText}</small>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -36,7 +39,7 @@ export function Status({ label, value }) {
   return (
     <div className="status">
       <span>{label}<b>{value}%</b></span>
-      <div className="bar"><i style={{ width: `${value}%` }} /></div>
+      <ProgressBar className="hero-progress" value={value} maxValue={100} aria-label={label} />
     </div>
   );
 }
@@ -58,11 +61,13 @@ export function TagList({ items, tone = 'neutral' }) {
 }
 
 export function RiskBadge({ risk }) {
-  return <b className={`risk ${risk}`}>{risk}</b>;
+  const color = { 绿色: 'success', 黄色: 'warning', 橙色: 'warning', 红色: 'danger' }[risk] || 'default';
+  return <Chip className={`risk ${risk}`} color={color} size="sm">{risk}</Chip>;
 }
 
 export function StatusBadge({ value }) {
-  return <b className={`status-badge ${value}`}>{value}</b>;
+  const color = value === '待跟进' ? 'danger' : value === '已沟通' ? 'warning' : 'success';
+  return <Chip className={`status-badge ${value}`} color={color} size="sm">{value}</Chip>;
 }
 
 export function ManualNotice({ text = manualConfirmText }) {
@@ -71,5 +76,13 @@ export function ManualNotice({ text = manualConfirmText }) {
       <ShieldCheck size={16} />
       <span>{text}</span>
     </div>
+  );
+}
+
+export function HeroButton({ children, className = '', variant = 'flat', color = 'default', ...props }) {
+  return (
+    <Button className={className} variant={variant} color={color} radius="sm" {...props}>
+      {children}
+    </Button>
   );
 }

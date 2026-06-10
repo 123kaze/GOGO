@@ -7,17 +7,20 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "server:dev": "cd server && go run -buildvcs=false ./cmd/api",
-    "server:test": "cd server && go test ./...",
-    "server:build": "cd server && go build -buildvcs=false ./cmd/api"
+    "server:dev": "set -a; [ -f .env ] && . ./.env; set +a; cd server && go run -buildvcs=false ./cmd/api",
+    "server:dev:deepseek": "AI_ENABLED=true AI_PROVIDER=deepseek AI_BASE_URL=https://api.deepseek.com AI_MODEL=deepseek-chat AI_FALLBACK_ENABLED=true npm run server:dev",
+    "server:test": "set -a; [ -f .env ] && . ./.env; set +a; cd server && go test ./...",
+    "server:build": "set -a; [ -f .env ] && . ./.env; set +a; cd server && go build -buildvcs=false ./cmd/api"
   },
   "dependencies": {
+    "@heroui/react": "^3.1.0",
+    "@tailwindcss/vite": "^4.3.0",
     "@vitejs/plugin-react": "^5.1.1",
-    "vite": "^8.0.14",
+    "lucide-react": "^1.17.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "lucide-react": "^1.17.0",
-    "recharts": "^3.8.1"
-  },
-  "devDependencies": {}
+    "recharts": "^3.8.1",
+    "tailwindcss": "^4.3.0",
+    "vite": "^8.0.14"
+  }
 }

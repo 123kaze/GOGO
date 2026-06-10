@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"time"
 
 	"intern-energy-station/server/internal/model"
 
@@ -67,9 +68,135 @@ func Seed(database *gorm.DB, seedPath string) error {
 			if err := tx.Create(&intervention).Error; err != nil {
 				return err
 			}
+			if err := seedEvaluationData(tx, intern, index); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
+}
+
+func seedEvaluationData(tx *gorm.DB, intern model.Intern, index int) error {
+	if index < 5 {
+		artifact := model.WorkArtifact{
+			InternID:       intern.ID,
+			Title:          artifactTitle(intern.Position, index),
+			Type:           artifactType(intern.Position),
+			Description:    "围绕 " + intern.Position + " 岗本周任务沉淀的过程交付物，用于导师评价工作质量。",
+			Link:           "https://example.com/artifacts/" + itoa(index+1),
+			SelfReflection: "我记录了目标、过程、结果和下一步，希望导师重点看业务理解和可复用性。",
+			Status:         "reviewed",
+			SubmittedAt:    timeNow(),
+		}
+		if err := tx.Create(&artifact).Error; err != nil {
+			return err
+		}
+		dimensions := []string{"交付质量", "完整性", "业务理解", "可复用价值"}
+		for offset, dimension := range dimensions {
+			if err := tx.Create(&model.ReviewDimensionScore{
+				ReviewID:   artifact.ID,
+				ReviewType: "artifact",
+				Dimension:  dimension,
+				Score:      clampSeedScore(3 + (intern.Progress+offset)%3),
+				Evidence:   "基于交付物链接、任务完成率和导师观察给出的演示评分。",
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	if index < 5 {
+		review := model.MentorReview{
+			InternID:            intern.ID,
+			MentorUserID:        0,
+			ReviewCycle:         "week_" + itoa(index+1),
+			OverallScore:        clampSeedScore((intern.Progress + 10) / 20),
+			RecommendTalentPool: intern.Fit >= 76 && intern.RiskLevel != "红色",
+			RecommendationLevel: seedRecommendation(intern),
+			Comment:             "导师基于本周交付、周报和 1v1 观察完成阶段评价。",
+			Evidence:            "任务完成率 " + itoa(intern.Progress) + "%；风险等级 " + intern.RiskLevel + "；AI 协作 " + itoa(intern.AIUsage) + "%。",
+			NextAction:          "下周围绕一个真实任务补齐目标、过程、结果和复盘证据。",
+			Status:              "submitted",
+		}
+		if err := tx.Create(&review).Error; err != nil {
+			return err
+		}
+		for _, dimension := range []string{"任务完成质量", "学习吸收能力", "主动性", "沟通协作", "岗位基础能力", "AI 协作能力", "可靠性"} {
+			if err := tx.Create(&model.ReviewDimensionScore{
+				ReviewID:   review.ID,
+				ReviewType: "mentor",
+				Dimension:  dimension,
+				Score:      clampSeedScore(review.OverallScore + (index % 2)),
+				Evidence:   "导师评价证据：" + review.Evidence,
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	if index < 3 {
+		hrReview := model.HRReview{
+			InternID:               intern.ID,
+			HRUserID:               0,
+			ReviewCycle:            "week_" + itoa(index+1),
+			IntegrationScore:       clampSeedScore(3 + index%2),
+			StabilityScore:         clampSeedScore(3 + (intern.Progress / 20)),
+			GrowthTrendScore:       clampSeedScore(3 + (intern.Fit / 30)),
+			RiskManageabilityScore: clampSeedScore(5 - riskSeedWeight(intern.RiskLevel)),
+			ConversionValueScore:   clampSeedScore(intern.Fit / 20),
+			Comment:                "HR 观察团队融入、稳定性和成长趋势，作为导师评价之外的组织视角。",
+			RiskNote:               "当前风险为“" + intern.RiskLevel + "”，需结合导师评价和后续交付复核。",
+			Status:                 "submitted",
+		}
+		if err := tx.Create(&hrReview).Error; err != nil {
+			return err
+		}
+	}
+	if index < 3 {
+		record := model.TalentPoolRecord{
+			InternID:           intern.ID,
+			Status:             seedTalentStatus(intern),
+			Source:             "system_suggestion",
+			CurrentOwnerUserID: 0,
+			Reason:             "根据导师评价、HR 观察、交付物和 Scorecard 过程证据生成的演示人才池状态。",
+			EvidenceSummary:    "适岗度 " + itoa(intern.Fit) + "%；风险 " + intern.RiskLevel + "；导师评价已提交。",
+			NextReviewAt:       nil,
+		}
+		if err := tx.Create(&record).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&model.TalentPoolDecision{
+			TalentPoolRecordID: record.ID,
+			OperatorUserID:     0,
+			Action:             "observe",
+			FromStatus:         "not_in_pool",
+			ToStatus:           record.Status,
+			Reason:             record.Reason,
+			Evidence:           record.EvidenceSummary,
+		}).Error; err != nil {
+			return err
+		}
+	}
+	if index < 2 {
+		session := model.CalibrationSession{
+			InternID:              intern.ID,
+			CreatedByUserID:       0,
+			Status:                "open",
+			Topic:                 intern.Name + " 阶段评价校准",
+			Summary:               "校准导师评价、HR 观察和招聘人才池建议是否一致。",
+			FinalTalentPoolStatus: seedTalentStatus(intern),
+		}
+		if err := tx.Create(&session).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&model.CalibrationComment{
+			SessionID: session.ID,
+			UserID:    0,
+			Role:      "hr",
+			Comment:   "请结合交付物质量、导师评分和风险可干预性复核人才池状态。",
+		}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func buildIntern(seed seedIntern, index int) model.Intern {
@@ -98,6 +225,7 @@ func buildIntern(seed seedIntern, index int) model.Intern {
 		Stage:              "第 " + itoa(1+(index%6)) + " 周",
 		MentorName:         mentor,
 		Progress:           seed.Progress,
+		ProgressBase:       seed.Progress,
 		Fit:                seed.Fit,
 		RiskLevel:          riskLevel,
 		RiskType:           riskType,
@@ -118,6 +246,66 @@ func buildIntern(seed seedIntern, index int) model.Intern {
 		TalentPoolTag:      talentPoolTag(conversionAdvice),
 		InterviewQuestions: toJSON(interviewQuestions(seed.Position, riskLevel)),
 	}
+}
+
+func artifactTitle(position string, index int) string {
+	return map[string]string{
+		"产品": "需求拆解与业务指标复盘",
+		"研发": "模块实现方案与代码评审记录",
+		"销售": "客户拜访纪要与线索转化分析",
+	}[position] + " #" + itoa(index+1)
+}
+
+func artifactType(position string) string {
+	return map[string]string{
+		"产品": "analysis",
+		"研发": "code",
+		"销售": "customer",
+	}[position]
+}
+
+func seedRecommendation(intern model.Intern) string {
+	if intern.RiskLevel == "红色" {
+		return "not_recommend"
+	}
+	if intern.Fit >= 86 {
+		return "strong_recommend"
+	}
+	if intern.Fit >= 75 {
+		return "recommend"
+	}
+	return "observe"
+}
+
+func seedTalentStatus(intern model.Intern) string {
+	if intern.RiskLevel == "红色" {
+		return "observe"
+	}
+	if intern.Fit >= 88 {
+		return "conversion_candidate"
+	}
+	if intern.Fit >= 78 {
+		return "in_pool"
+	}
+	return "observe"
+}
+
+func riskSeedWeight(riskLevel string) int {
+	return map[string]int{"绿色": 0, "黄色": 1, "橙色": 2, "红色": 3}[riskLevel]
+}
+
+func clampSeedScore(score int) int {
+	if score < 1 {
+		return 1
+	}
+	if score > 5 {
+		return 5
+	}
+	return score
+}
+
+func timeNow() time.Time {
+	return time.Now()
 }
 
 func riskFromProgress(progress int) string {

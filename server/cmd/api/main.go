@@ -23,11 +23,23 @@ func main() {
 	if err := db.Seed(database, cfg.SeedPath); err != nil {
 		log.Fatalf("seed database: %v", err)
 	}
+	if err := db.SeedUsers(database); err != nil {
+		log.Fatalf("seed demo users: %v", err)
+	}
 
 	repo := repository.New(database)
+	userRepo := repository.NewUserRepository(database)
+	authRepo := repository.NewAuthRepository(database)
 	ai := service.NewAIService()
-	appService := service.NewAppService(repo, ai)
-	api := handler.New(appService)
+	appService := service.NewAppService(repo, ai, cfg.SeedPath)
+	authService, err := service.NewAuthService(cfg, userRepo, authRepo)
+	if err != nil {
+		log.Fatalf("auth service: %v", err)
+	}
+	githubService := service.NewGitHubOAuthService(cfg)
+	permissionService := service.NewPermissionService(repo)
+	auditService := service.NewAuditService(authRepo)
+	api := handler.New(appService, authService, githubService, permissionService, auditService)
 
 	router := gin.Default()
 	router.Use(middleware.CORS(cfg.AllowOrigin))
